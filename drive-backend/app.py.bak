@@ -1,0 +1,183 @@
+from flask import Flask, request, jsonify, session
+from flask_cors import CORS
+import boto3, os, uuid, logging
+
+# NEW: auth helpers
+from flask_login import LoginManager, UserMixin, login_user, logout_user, login_required, current_user
+from werkzeug.security import check_password_hash, generate_password_hash
+
+app = Flask(__name__)
+app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-change-me")  # set a real secret in prod
+
+# CORS: allow cookies from your frontend; tighten origins in prod
+CORS(app, supports_credentials=True, origins=["http://3.133.83.192"])
+
+logging.basicConfig(level=logging.INFO)
+
+REGION = os.environ.get("AWS_REGION", "us-east-2")
+BUCKET = os.environ.get("BUCKET", "projectbucket4810")
+s3 = boto3.client("s3", region_name=REGION)
+
+# ===== Simple in-memory users (replace with DynamoDB later) =====
+dynamodb = boto3.resource("dynamodb", region_name=REGION)
+users_table = dynamodb.Table("Users")
+
+# ===== Flask-Login setup =====
+login_manager = LoginManager()
+login_manager.init_app(app)
+
+class User(UserMixin):
+    def __init__(self, username: str):
+        self.id = username  # flask-login uses .id
+
+@login_manager.user_loader
+def load_user(user_id):
+    if user_id in USERS:
+        return User(user_id)
+    return None
+# ===== Utility =====
+def current_user_id():
+    # now driven by logged-in user instead of an X-User-Id header
+    return current_user.get_id() or "anon"
+
+# ===== Public endpoints =====
+@app.get("/health")
+def health():
+    return {"ok": True}
+
+@app.get("/me")
+def me():
+    return jsonify({
+        "authenticated": current_user.is_authenticated,
+        "user": current_user.get_id() if current_user.is_authenticated else None
+    })
+
+@app.post("/register")
+def register():
+    data = request.get_json(force=True)
+    username = data.get("username", "").strip()
+    password = data.get("password", "")
+    
+    if not username or not password:
+        return jsonify({"ok": False, "error": "missing_fields"}), 400
+
+    try:
+        # Generate a new user ID
+        user_id = str(uuid.uuid4())
+        # Hash the password for security
+        hashed_password = generate_password_hash(password)
+
+        # Use DynamoDB to store the user
+        users_table.put_item(
+            Item={
+                'username': username,
+                'password': hashed_password,
+                'userId': user_id,
+                # Add a condition to prevent overwriting existing users
+            },
+            ConditionExpression='attribute_not_exists(username)'
+        )
+        return jsonify({"ok": True, "user": username})
+    except Exception as e:
+        return jsonify({"ok": False, "error": "username_taken"}), 400
+
+@app.post("/login")
+def login():
+    data = request.get_json(force=True)
+    username = data.get("username", "").strip()
+    password = data.get("password", "")
+
+    try:
+        # Correctly get the user item from DynamoDB by its primary key (username)
+        response = users_table.get_item(Key={'username': username})
+        user_item = response.get('Item')
+
+        if user_item and check_password_hash(user_item['password'], password):
+            user = User(user_item['userId'])
+            login_user(user)
+            return jsonify({"ok": True, "user": user_item['userId']})
+        
+    except Exception as e:
+        logging.error(f"Login error: {e}")
+        
+    return jsonify({"ok": False, "error": "invalid_credentials"}), 401
+
+@app.post("/logout")
+@login_required
+def logout():
+    logout_user()
+    return jsonify({"ok": True})
+
+# ===== Protected file endpoints =====
+@app.post("/presign-upload")
+@login_required
+def presign_upload():
+    data = request.get_json(force=True)
+    filename = data["filename"]
+    content_type = data.get("contentType", "application/octet-stream")
+    user = current_user_id()
+    file_id = str(uuid.uuid4())
+    key = f"{user}/{file_id}/{filename}"
+
+    url = s3.generate_presigned_url(
+        "put_object",
+        Params={"Bucket": BUCKET, "Key": key, "ContentType": content_type},
+        ExpiresIn=300
+    )
+    return jsonify({"url": url, "key": key, "fileId": file_id})
+
+@app.get("/presign-download")
+@login_required
+def presign_download():
+    key = request.args["key"]
+    user = current_user_id()
+    if not key.startswith(f"{user}/"):
+        return jsonify({"ok": False, "error": "forbidden"}), 403
+
+    url = s3.generate_presigned_url(
+        "get_object",
+        Params={"Bucket": BUCKET, "Key": key},
+        ExpiresIn=300
+    )
+    return jsonify({"url": url})
+
+@app.get("/list-files")
+@login_required
+def list_files():
+    user = current_user_id()
+    prefix = f"{user}/"
+    items, kwargs = [], {"Bucket": BUCKET, "Prefix": prefix}
+
+    while True:
+        resp = s3.list_objects_v2(**kwargs)
+        for obj in resp.get("Contents", []):
+            key = obj["Key"]
+            if key.endswith("/"):
+                continue
+            items.append({
+                "s3Key": key,
+                "filename": key.split("/")[-1],
+                "size": obj.get("Size", 0),
+                "lastModified": obj.get("LastModified").isoformat() if obj.get("LastModified") else None
+            })
+        if resp.get("IsTruncated"):
+            kwargs["ContinuationToken"] = resp["NextContinuationToken"]
+        else:
+            break
+
+    return jsonify(items)
+
+@app.post("/delete")
+@login_required
+def delete_file():
+    data = request.get_json(force=True)
+    key = data["key"]
+    user = current_user_id()
+    if not key.startswith(f"{user}/"):
+        return jsonify({"ok": False, "error": "forbidden"}), 403
+    s3.delete_object(Bucket=BUCKET, Key=key)
+    return jsonify({"ok": True})
+
+if __name__ == "__main__":
+    # For dev. In prod, proxy through Apache and close port 5000 publicly.
+    app.run(host="0.0.0.0", port=5000)

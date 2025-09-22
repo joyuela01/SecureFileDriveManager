@@ -1,0 +1,136 @@
+from flask import Flask, request, jsonify
+from flask_cors import CORS
+import boto3, os, uuid
+
+# ===== Flask setup =====
+app = Flask(__name__)
+# CORS for development; later restrict origins via CORS(app, resources={...})
+CORS(app)
+
+# ===== Config =====
+# Default to Ohio region; override with: export AWS_REGION=us-east-2
+REGION = os.environ.get("AWS_REGION", "us-east-2")
+# Default bucket; override with: export BUCKET=your-bucket-name
+BUCKET = os.environ.get("BUCKET", "projectbucket4810")
+
+# Create S3 client in the chosen region
+s3 = boto3.client("s3", region_name=REGION)
+
+def current_user_id():
+    """
+    MVP "auth": read a header. Replace with Cognito or real auth later.
+    Every user gets their own S3 prefix: <userId>/...
+    """
+    return request.headers.get("X-User-Id", "demo-user")
+
+
+@app.get("/health")
+def health():
+    """Simple health check to verify backend is running."""
+    return {"ok": True}
+
+
+@app.post("/presign-upload")
+def presign_upload():
+    """
+    Generate a pre-signed URL so the browser can upload directly to S3.
+    Request JSON: { "filename": "...", "contentType": "..." }
+    Response JSON: { "url": "...", "key": "...", "fileId": "..." }
+    """
+    data = request.get_json(force=True)
+    filename = data["filename"]
+    content_type = data.get("contentType", "application/octet-stream")
+
+    user = current_user_id()
+    file_id = str(uuid.uuid4())
+    key = f"{user}/{file_id}/{filename}"
+
+    # Create a short-lived PUT URL
+    url = s3.generate_presigned_url(
+        "put_object",
+        Params={"Bucket": BUCKET, "Key": key, "ContentType": content_type},
+        ExpiresIn=300  # 5 minutes
+    )
+    return jsonify({"url": url, "key": key, "fileId": file_id})
+
+
+@app.get("/presign-download")
+def presign_download():
+    """
+    Generate a pre-signed URL to download a file from S3.
+    Query string: ?key=<s3Key>
+    Response JSON: { "url": "..." }
+    """
+    key = request.args["key"]
+
+    # OPTIONAL basic guard: ensure callers can only download under their own prefix
+    user = current_user_id()
+    if not key.startswith(f"{user}/"):
+        return jsonify({"ok": False, "error": "forbidden"}), 403
+
+    url = s3.generate_presigned_url(
+        "get_object",
+        Params={"Bucket": BUCKET, "Key": key},
+        ExpiresIn=300  # 5 minutes
+    )
+    return jsonify({"url": url})
+
+
+@app.get("/list-files")
+def list_files():
+    """
+    List files for the current user by scanning their prefix directly in S3.
+    Response: [{ s3Key, filename, size, lastModified }]
+    """
+    user = current_user_id()
+    prefix = f"{user}/"
+
+    items = []
+    kwargs = {"Bucket": BUCKET, "Prefix": prefix}
+
+    # Handle pagination in case there are many objects
+    while True:
+        resp = s3.list_objects_v2(**kwargs)
+        for obj in resp.get("Contents", []):
+            key = obj["Key"]
+            # skip any "folder" placeholders
+            if key.endswith("/"):
+                continue
+            filename = key.split("/")[-1]
+            items.append({
+                "s3Key": key,
+                "filename": filename,
+                "size": obj.get("Size", 0),
+                "lastModified": obj.get("LastModified").isoformat() if obj.get("LastModified") else None
+            })
+
+        if resp.get("IsTruncated"):
+            kwargs["ContinuationToken"] = resp["NextContinuationToken"]
+        else:
+            break
+
+    return jsonify(items)
+
+
+@app.post("/delete")
+def delete_file():
+    """
+    Delete an object from S3 by key.
+    Request JSON: { "key": "<s3Key>" }
+    """
+    data = request.get_json(force=True)
+    key = data["key"]
+    user = current_user_id()
+
+    # Guard: only allow deleting your own files
+    if not key.startswith(f"{user}/"):
+        return jsonify({"ok": False, "error": "forbidden"}), 403
+
+    s3.delete_object(Bucket=BUCKET, Key=key)
+    return jsonify({"ok": True})
+
+
+if __name__ == "__main__":
+    # Run the dev server (fine for development). For production, use Gunicorn/systemd.
+    # Ensure the instance role or AWS creds allow s3:PutObject, s3:GetObject, s3:ListBucket, s3:DeleteObject on your bucket.
+    app.run(host="0.0.0.0", port=5000)
