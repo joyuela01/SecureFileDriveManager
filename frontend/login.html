@@ -1,0 +1,88 @@
+<!doctype html>     <!-- Login Screen -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MiniDrive · Login</title>
+  <style>
+    :root { --blue:#2f6ee7; --muted:#667; --border:#e7eaf3; }
+    body {
+      margin:0; font-family:Arial, sans-serif; background:#f6f7fb;
+      display:grid; place-items:center; height:100vh;
+    }
+    .card {
+      background:#fff; padding:28px; width:min(420px,92vw);
+      border-radius:12px; border:1px solid var(--border);
+      box-shadow:0 10px 25px rgba(0,0,0,.06);
+    }
+    h2 { text-align:center; margin:0 0 8px; }
+    p { text-align:center; color:var(--muted); margin:0 0 18px; }
+    input {
+      width:100%; padding:10px; margin-bottom:10px;
+      border:1px solid #cfd7e3; border-radius:8px; font-size:16px;
+    }
+    button {
+      width:100%; padding:11px; border:0; border-radius:8px;
+      background:var(--blue); color:#fff; font-size:15px; cursor:pointer;
+    }
+    .msg { text-align:center; margin-top:10px; min-height:18px; font-size:14px; }
+    .msg.err { color:#d33; }
+    .footer { margin-top:14px; text-align:center; font-size:13px; }
+    .footer a { color:var(--blue); text-decoration:none; margin:0 6px; }
+  </style>
+</head>
+<body>
+  <div class="card">   <!-- User inputs here -->
+    <h2>Welcome back</h2>
+    <p>Log in to your account</p>  
+    <input id="username" placeholder="Username" autocomplete="username" />
+    <input id="password" type="password" placeholder="Password" autocomplete="current-password" />
+    <button id="loginBtn" type="button">Log In</button>
+    <div id="msg" class="msg"></div>
+
+    <div class="footer">    <!-- Redirect to register.html button -->
+      <a href="/register.html">Create account</a> •
+      <a href="/forgot-password.html">Forgot Password?</a> •
+      <a href="/index.html">Home</a>
+    </div>
+  </div>
+
+<script>   <!-- Exception handling in terms of not filling in fields or incorrect credentials -->
+(function(){
+  const $ = s => document.querySelector(s);
+  const msg = $('#msg');
+
+  async function login(){
+    const username = $('#username').value.trim();
+    const password = $('#password').value.trim();
+    if(!username || !password){
+      msg.textContent = 'Please enter both fields.'; msg.className='msg err';
+      return;
+    }
+    msg.textContent = '';
+    try{
+      const res = await fetch('/api/login',{
+        method:'POST', credentials:'include',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({username,password})
+      });
+      const data = await res.json();
+      if(!res.ok || !data.ok){
+        msg.textContent = data.error === 'email_unverified'
+          ? 'Please verify your email first.'
+          : 'Invalid username or password.';
+        msg.className='msg err';
+        return;
+      }
+      location.href = data.mfaEnabled ? '/mfa-verify.html?next=/drive.html' : '/drive.html';
+    }catch{
+      msg.textContent='Network error. Please try again.'; msg.className='msg err';
+    }
+  }
+
+  $('#loginBtn').addEventListener('click', login);
+  document.addEventListener('keydown', e => { if(e.key==='Enter') login(); });
+})();
+</script>
+</body>
+</html>

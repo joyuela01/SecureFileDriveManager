@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>MiniDrive · Verify Email</title>
+<style>
+  :root { --blue:#2f6ee7; --blue-d:#245edb; --muted:#667; --border:#e7eaf3; --bg:#f6f7fb; }
+  html,body{height:100%}
+  body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);display:grid;place-items:center;min-height:100vh}
+  .card{background:#fff;border:1px solid var(--border);border-radius:16px;box-shadow:0 12px 28px rgba(0,0,0,.06);width:min(520px,96vw);padding:28px 26px;text-align:center}
+  h2{margin:0 0 10px;color:#222;font-weight:700}
+  p{margin:8px 0;color:var(--muted)}
+  .msg{margin-top:10px;font-size:14px;min-height:20px}
+  .ok{color:#2a7}.err{color:#d33}
+  .btn{display:inline-block;margin-top:14px;padding:10px 14px;border-radius:10px;border:0;background:var(--blue);color:#fff;font-weight:600;cursor:pointer}
+  .btn:hover{background:var(--blue-d)}
+  .foot{margin-top:16px;color:#9aa3b2;font-size:12px}
+  .row{display:flex;justify-content:center;gap:12px;margin-top:12px;flex-wrap:wrap}
+  a.link{color:var(--blue);text-decoration:none}
+</style>
+</head>
+<body>
+  <div class="card">
+    <h2>Email verification</h2>
+    <p id="status" class="msg">Checking your link…</p>
+
+    <div id="success" style="display:none">
+      <p class="ok"><b>Success!</b> Your email has been verified.</p>
+      <p>Next, log in to finish setting up your account.</p>
+      <div class="row">
+        <button class="btn" id="goNow">Go to login</button>
+      </div>
+    </div>
+
+    <div id="fail" style="display:none">
+      <p class="err"><b>Oops.</b> We couldn’t verify your email with this link.</p>
+      <p id="why"></p>
+      <div class="row">
+        <a class="link" href="/register.html">Try registering again</a>
+        <a class="link" href="/login.html">Back to login</a>
+      </div>
+    </div>
+
+    <div class="foot">© 2025 MiniDrive Project</div>
+  </div>
+
+<script>
+(async () => {
+  const API = '/api';
+  const p = new URLSearchParams(location.search);
+  const token = p.get('token') || '';
+  const user  = p.get('user')  || '';
+
+  const status = document.getElementById('status');
+  const okBox  = document.getElementById('success');
+  const badBox = document.getElementById('fail');
+  const why    = document.getElementById('why');
+  const goNow  = document.getElementById('goNow');
+
+  if (!token || !user) {
+    status.textContent = 'Missing verification parameters.';
+    badBox.style.display = '';
+    why.textContent = 'The link is incomplete or malformed.';
+    return;
+  }
+
+  try {
+    const r = await fetch(`${API}/verify-email?token=${encodeURIComponent(token)}&user=${encodeURIComponent(user)}`, { credentials:'include' });
+    let d = {}; try { d = await r.json(); } catch {}
+    if (!r.ok || !d.ok) {
+      status.style.display = 'none';
+      badBox.style.display = '';
+      why.textContent = (d && d.error) ? d.error : 'Please request a new verification email from the Register page.';
+      return;
+    }
+
+    // Success: send the user to LOGIN (with a banner) and instruct login to go to MFA setup after login
+    status.style.display = 'none';
+    okBox.style.display = '';
+    const nextAfterLogin = '/mfa-setup.html?next=%2Fdrive.html';
+    const go = () => location.href = `/login.html?verified=1&next=${encodeURIComponent(nextAfterLogin)}`;
+    goNow.addEventListener('click', go);
+    setTimeout(go, 2500);
+
+  } catch (e) {
+    status.textContent = 'Network error. Please try again.';
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,772 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>MiniDrive · Drive</title>
+<style>
+  :root { --blue:#2f6ee7; --muted:#667; --border:#e7eaf3; --bg:#f6f7fb; --ink:#1f2a44; }
+  *{box-sizing:border-box}
+  body{margin:0; font-family:Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background:var(--bg); color:#222}
+  header{
+    position:sticky; top:0; background:#fff; border-bottom:1px solid var(--border); padding:12px 16px;
+    display:flex; align-items:center; justify-content:space-between; z-index:1000;
+  }
+  .brand{font-weight:700}
+  .actions{display:flex; gap:10px; align-items:center}
+  .btn{padding:8px 12px; border:1px solid #cfd7e3; background:#fff; border-radius:8px; cursor:pointer}
+  .btn.primary{background:var(--blue); color:#fff; border:0}
+  .btn:hover{filter:brightness(.97)}
+  .iconbtn{
+    width:36px; height:36px; border-radius:8px; border:1px solid #cfd7e3; background:#fff;
+    display:grid; place-items:center; cursor:pointer; padding:0;
+  }
+  .iconbtn:hover{background:#f4f7ff}
+  .iconbtn svg{width:18px; height:18px; stroke:#475569}
+  .iconbtn.active{background:#eaf1ff; border-color:#c7dcff}
+  .iconbtn.active svg{stroke:#1b4fd6}
+
+  main{max-width:1100px; margin:22px auto; padding:0 16px}
+
+  .panel{
+    background:#fff; border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:16px;
+    box-shadow:0 10px 25px rgba(0,0,0,.04);
+  }
+  .row{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+  input[type="file"]{border:1px dashed #cfd7e3; padding:10px; border-radius:10px; background:#fcfdff}
+
+  .toolbar{
+    display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:8px 0;
+  }
+  .searchwrap{ position:relative; flex:1 1 280px; max-width:520px; }
+  .searchwrap input{
+    width:100%; padding:10px 34px 10px 34px; border:1px solid #cfd7e3; border-radius:10px; background:#fff;
+  }
+  .searchwrap .icon{
+    position:absolute; left:10px; top:50%; transform:translateY(-50%); color:#667;
+  }
+  .searchwrap .clear{
+    position:absolute; right:8px; top:50%; transform:translateY(-50%);
+    border:0; background:#f3f5fb; border-radius:8px; padding:6px 8px; color:#445; cursor:pointer; display:none;
+  }
+  .searchwrap.hasvalue .clear{ display:block; }
+
+  select{
+    padding:10px; border:1px solid #cfd7e3; border-radius:10px; background:#fff; color:#1a2235;
+  }
+
+  ul.files{list-style:none; padding:0; margin:0}
+  li.file{
+    position:relative;
+    display:grid; grid-template-columns:1fr; align-items:center; gap:6px;
+    background:#fff; border:1px solid #eceff5; padding:10px 12px; border-radius:10px; margin:8px 0;
+    cursor:pointer;
+  }
+  li.file:hover{background:#f8faff}
+  li.file.selected{outline:2px solid #cde1ff; background:#f3f7ff}
+  .muted{color:#667; font-size:12px}
+  .msg{min-height:20px; margin-top:8px; text-align:center; font-size:14px}
+  .msg.err{color:#d33}.msg.ok{color:#2a7}
+
+  #uplog{margin-top:8px; padding-left:18px; font-size:13px; color:#445; max-height:140px; overflow:auto}
+  #uplog li.ok{color:#17823a} #uplog li.err{color:#b4232a}
+
+  .grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:12px}
+  .card{ position:relative; background:#fff; border:1px solid #eceff5; border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:8px; cursor:pointer;}
+  .card:hover{background:#f8faff}
+  .card.selected{outline:2px solid #cde1ff; background:#f3f7ff}
+  .card .thumb{
+    height:120px; border:1px solid #f0f2f7; border-radius:10px; background:#fafcff;
+    display:grid; place-items:center; overflow:hidden;
+  }
+  .card .thumb img{max-width:100%; max-height:100%}
+  .card .name{font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .card .meta{font-size:12px; color:#667}
+
+  .selbar{
+    position:sticky; top:64px; z-index:900;
+    display:none; margin-bottom:12px;
+    background:#ffffff; border:1px solid var(--border); border-radius:10px; padding:8px 10px;
+    box-shadow:0 8px 18px rgba(0,0,0,.06);
+    gap:8px; align-items:center; justify-content:space-between;
+  }
+  .selbar.show{display:flex;}
+  .selbar .left{display:flex; gap:10px; align-items:center;}
+  .selbar .right{display:flex; gap:8px; align-items:center;}
+  .count{font-weight:600}
+
+  .pv-backdrop{position:fixed; inset:0; background:rgba(0,0,0,.28); opacity:0; pointer-events:none; transition:opacity .2s ease; z-index:1400;}
+  .pv-backdrop.show{opacity:1; pointer-events:auto;}
+  .preview-panel{
+    position:fixed; top:0; right:-52vw; height:100vh; width:min(560px, 46vw); background:#fff; border-left:1px solid var(--border);
+    box-shadow:-8px 0 24px rgba(0,0,0,.12); transition:right .25s ease; z-index:1500; display:flex; flex-direction:column;
+  }
+  .preview-panel.open{right:0;}
+  .preview-header{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; border-bottom:1px solid var(--border); position:sticky; top:0; background:#fff; z-index:1;}
+  .preview-title{font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:60%;}
+  .toolbar{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+  .preview-body{padding:0; overflow:auto; background:#fafbff; flex:1; display:grid; place-items:center;}
+  .preview-body .pad{width:100%; height:100%; display:flex; align-items:center; justify-content:center;}
+  .preview-body img{max-width:95%; max-height:80vh; border:1px solid #eee; border-radius:10px;}
+  .preview-body iframe{width:100%; height:calc(100vh - 64px); border:0; background:#fff;}
+  .preview-text{width:min(900px,96%); background:#fff; border:1px solid #e8ecf5; border-radius:10px; padding:14px; white-space:pre-wrap; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;}
+
+  /* Share modal */
+  .modal-backdrop{position:fixed; inset:0; background:rgba(0,0,0,.35); display:none; align-items:center; justify-content:center; z-index:2000;}
+  .modal-backdrop.show{display:flex;}
+  .modal{
+    width:min(520px, 95vw); background:#fff; border:1px solid var(--border); border-radius:12px; box-shadow:0 16px 40px rgba(0,0,0,.18);
+    padding:14px;
+  }
+  .modal h3{margin:0 0 8px}
+  .modal .row{gap:8px}
+  .field{display:flex; flex-direction:column; gap:6px; margin:8px 0}
+  .field input, .field select {padding:10px; border:1px solid #cfd7e3; border-radius:10px; background:#fff;}
+  .rowwrap{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+  .note{font-size:12px; color:#667}
+  .copywrap{display:flex; gap:8px; align-items:center}
+
+  @media (max-width: 780px){
+    .preview-panel{ width:92vw; right:-92vw; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">MiniDrive</div>
+    <div class="actions">
+      <button id="listModeTop" class="iconbtn" title="List view" aria-label="List view">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
+          <path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <button id="gridModeTop" class="iconbtn" title="Grid view" aria-label="Grid view">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
+          <rect x="4" y="4" width="6" height="6" rx="1" stroke="currentColor"/>
+          <rect x="14" y="4" width="6" height="6" rx="1" stroke="currentColor"/>
+          <rect x="4" y="14" width="6" height="6" rx="1" stroke="currentColor"/>
+          <rect x="14" y="14" width="6" height="6" rx="1" stroke="currentColor"/>
+        </svg>
+      </button>
+      <!-- MFA button removed previously -->
+      <button class="btn" id="settingsBtn">Settings</button>
+      <button class="btn" id="logoutBtn">Logout</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Upload -->
+    <div class="panel">
+      <div class="row">
+        <input type="file" id="files" multiple>
+        <button class="btn primary" id="uploadBtn">Upload</button>
+      </div>
+      <div id="upmsg" class="msg"></div>
+      <ul id="uplog"></ul>
+    </div>
+
+    <!-- Search & Filter toolbar -->
+    <div class="panel">
+      <div class="toolbar">
+        <div class="searchwrap" id="searchWrap">
+          <span class="icon" aria-hidden="true">🔎</span>
+          <input id="search" type="search" placeholder="Search files by name…">
+          <button id="clearSearch" class="clear" type="button" title="Clear">Clear</button>
+        </div>
+        <select id="typeFilter" title="Filter by type">
+          <option value="all">All types</option>
+          <option value="image">Images</option>
+          <option value="pdf">PDFs</option>
+          <option value="text">Text</option>
+          <option value="other">Other</option>
+        </select>
+        <select id="sortBy" title="Sort">
+          <option value="name_asc">Name · A→Z</option>
+          <option value="date_desc">Modified · Newest</option>
+          <option value="date_asc">Modified · Oldest</option>
+          <option value="size_desc">Size · Largest</option>
+          <option value="size_asc">Size · Smallest</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Selection toolbar -->
+    <div id="selbar" class="selbar">
+      <div class="left"><span class="count" id="selCount">0 selected</span></div>
+      <div class="right">
+        <button id="selDownload" class="btn">Download</button>
+        <button id="selDelete" class="btn" style="border-color:#f2c0c0">Delete</button>
+        <button id="selAll" class="btn">Select all</button>
+        <button id="selClear" class="btn">Clear</button>
+      </div>
+    </div>
+
+    <!-- Files -->
+    <div class="panel">
+      <div id="filesContainer">
+        <ul id="list" class="files"></ul>
+        <div id="grid" class="grid"></div>
+      </div>
+      <div id="msg" class="msg"></div>
+    </div>
+  </main>
+
+  <!-- Inline (right side) preview -->
+  <div id="pvBackdrop" class="pv-backdrop"></div>
+  <aside id="pvPanel" class="preview-panel" aria-hidden="true">
+    <div class="preview-header">
+      <div class="preview-title" id="pvTitle">Preview</div>
+      <div class="toolbar">
+        <a id="pvOpen" class="btn" target="_blank" rel="noopener">Open</a>
+        <button id="pvDownload" class="btn">Download</button>
+        <button id="pvDelete" class="btn" style="border-color:#f2c0c0">Delete</button>
+        <button id="pvShare" class="btn">Share</button>
+        <button id="pvClose" class="btn">Close</button>
+      </div>
+    </div>
+    <div class="preview-body" id="pvBody"></div>
+  </aside>
+
+  <!-- Share modal -->
+  <div id="shareModalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal" role="document">
+      <h3>Share file</h3>
+      <div class="rowwrap" style="margin-bottom:8px">
+        <label><input type="radio" name="shareMode" value="presigned" checked> Link (expires)</label>
+        <label><input type="radio" name="shareMode" value="public" style="margin-left:12px"> Public (no expiry)</label>
+        <label><input type="radio" name="shareMode" value="email" style="margin-left:12px"> Email</label>
+      </div>
+
+      <div id="expRow" class="rowwrap">
+        <div class="field">
+          <label for="expires">Expires in</label>
+          <select id="expires">
+            <option value="900">15 minutes</option>
+            <option value="3600" selected>1 hour</option>
+            <option value="86400">24 hours</option>
+            <option value="604800">7 days</option>
+          </select>
+        </div>
+        <div class="note">A private, time-limited link anyone with the URL can open.</div>
+      </div>
+
+      <div id="publicRow" class="note" style="display:none">
+        Makes the object public until you unshare it. (Requires S3 to allow public ACLs.)
+      </div>
+
+      <div id="emailRow" style="display:none">
+        <div class="field">
+          <label for="shareEmail">Recipient email</label>
+          <input id="shareEmail" type="email" placeholder="name@example.com">
+        </div>
+        <div class="field">
+          <label for="emailMode">Email with</label>
+          <select id="emailMode">
+            <option value="presigned">Expiring link</option>
+            <option value="public">Public link</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Link</label>
+        <div class="copywrap">
+          <input id="shareLink" type="text" readonly style="flex:1">
+          <button class="btn" id="copyShare">Copy</button>
+        </div>
+      </div>
+
+      <div id="shareMsg" class="msg" aria-live="polite"></div>
+
+      <div class="rowwrap" style="justify-content:flex-end; margin-top:8px">
+        <button class="btn" id="shareCancel">Close</button>
+        <button class="btn primary" id="shareGo">Create / Send</button>
+        <button class="btn" id="shareUnshare" style="display:none;border-color:#f2c0c0">Unshare (make private)</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+const API = '/api';
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+function setMsg(el, t, ok=false){ el.textContent=t||''; el.className='msg ' + (ok?'ok':'err'); }
+
+const listEl = $('#list');
+const gridEl = $('#grid');
+
+// View state
+let viewMode = localStorage.getItem('viewMode') || 'list';
+function showList(){ viewMode='list'; localStorage.setItem('viewMode','list'); $('#listModeTop').classList.add('active'); $('#gridModeTop').classList.remove('active'); listEl.style.display='block'; gridEl.style.display='none'; }
+function showGrid(){ viewMode='grid'; localStorage.setItem('viewMode','grid'); $('#gridModeTop').classList.add('active'); $('#listModeTop').classList.remove('active'); listEl.style.display='none'; gridEl.style.display='grid'; }
+$('#listModeTop').onclick=showList; $('#gridModeTop').onclick=showGrid;
+
+// API wrapper
+async function apiFetch(url, opts={}){
+  const r = await fetch(url, { credentials:'include', ...opts });
+  if (r.status === 401) { location.href = '/login.html'; return null; }
+  if (r.status === 403) {
+    try{
+      const j = await r.clone().json();
+      if (j.error === 'mfa_expired') {
+        location.href = '/mfa-verify.html?next=' + encodeURIComponent('/drive.html');
+        return null;
+      }
+    }catch{}
+  }
+  return r;
+}
+
+function ext(fn){ const i=fn.lastIndexOf('.'); return i>=0?fn.slice(i+1).toLowerCase():''; }
+function fileKind(fn){
+  const e = ext(fn);
+  if (['png','jpg','jpeg','gif','webp','bmp','svg'].includes(e)) return 'image';
+  if (['pdf'].includes(e)) return 'pdf';
+  if (['txt','csv','json','md','log'].includes(e)) return 'text';
+  return 'other';
+}
+
+let allItems = [];          // raw from server
+let lastItems = [];         // filtered+sorted for rendering
+let itemByKey = new Map();  // s3Key -> item
+let currentPreviewItem = null;
+
+/* ========== Search & Filter state ========== */
+const searchInput = $('#search');
+const searchWrap  = $('#searchWrap');
+const clearSearch = $('#clearSearch');
+const typeFilter  = $('#typeFilter');
+const sortBy      = $('#sortBy');
+
+function normalize(s){ return (s||'').toLowerCase(); }
+
+function applyFilters(){
+  const q = normalize(searchInput.value);
+  const type = typeFilter.value;
+  let items = allItems.slice();
+
+  if (q){ items = items.filter(it => it.filename.toLowerCase().includes(q)); }
+  if (type !== 'all'){ items = items.filter(it => fileKind(it.filename) === type); }
+
+  switch (sortBy.value){
+    case 'name_asc': items.sort((a,b)=> a.filename.localeCompare(b.filename)); break;
+    case 'date_desc': items.sort((a,b)=> new Date(b.lastModified||0) - new Date(a.lastModified||0)); break;
+    case 'date_asc': items.sort((a,b)=> new Date(a.lastModified||0) - new Date(b.lastModified||0)); break;
+    case 'size_desc': items.sort((a,b)=> (b.size||0) - (a.size||0)); break;
+    case 'size_asc': items.sort((a,b)=> (a.size||0) - (b.size||0)); break;
+  }
+
+  lastItems = items;
+  itemByKey = new Map(items.map(it=>[it.s3Key, it]));
+}
+
+/* ======= Selection logic ======= */
+let selection = new Set();
+let anchorIndex = null;
+const selbar = $('#selbar'), selCount = $('#selCount');
+
+function updateSelBar(){
+  const n = selection.size;
+  selCount.textContent = n + (n===1 ? ' selected' : ' selected');
+  selbar.classList.toggle('show', n>0);
+}
+function clearSelection(){
+  selection.clear();
+  updateSelBar();
+  document.querySelectorAll('.selected').forEach(el=>el.classList.remove('selected'));
+}
+function selectOnly(index){
+  clearSelection();
+  const it = lastItems[index];
+  if(!it) return;
+  selection.add(it.s3Key);
+  const el = document.querySelector(`[data-key="${CSS.escape(it.s3Key)}"]`);
+  if(el) el.classList.add('selected');
+  anchorIndex = index;
+  updateSelBar();
+}
+function toggleOne(index){
+  const it = lastItems[index]; if(!it) return;
+  const key = it.s3Key;
+  const el = document.querySelector(`[data-key="${CSS.escape(key)}"]`);
+  if (selection.has(key)) { selection.delete(key); el && el.classList.remove('selected'); }
+  else { selection.add(key); el && el.classList.add('selected'); }
+  anchorIndex = index;
+  updateSelBar();
+}
+function rangeSelect(toIndex){
+  if (anchorIndex === null) { selectOnly(toIndex); return; }
+  const [a,b] = [Math.min(anchorIndex,toIndex), Math.max(anchorIndex,toIndex)];
+  clearSelection();
+  for (let i=a;i<=b;i++){
+    const it = lastItems[i]; const key = it.s3Key; selection.add(key);
+    const el = document.querySelector(`[data-key="${CSS.escape(key)}"]`); if(el) el.classList.add('selected');
+  }
+  updateSelBar();
+}
+function itemClickHandler(e, index, it){
+  const isCtrl = e.ctrlKey || e.metaKey;
+  if (e.shiftKey) { rangeSelect(index); e.preventDefault(); return; }
+  if (isCtrl) { toggleOne(index); e.preventDefault(); return; }
+  if (selection.size>0) { selectOnly(index); return; }
+  previewFile(it); anchorIndex = index;
+}
+
+/* ======= UI builders ======= */
+function addListRow(it, index){
+  const li = document.createElement('li'); li.className='file'; li.dataset.key=it.s3Key; li.dataset.index=index; li.tabIndex=0;
+
+  const name = document.createElement('div'); name.textContent = it.filename;
+  const meta = document.createElement('div'); meta.className='muted';
+  const kb = Math.max(1, Math.round((it.size||0)/1024));
+  meta.textContent = `${kb} KB` + (it.lastModified?` • ${new Date(it.lastModified).toLocaleString()}`:'');
+
+  li.append(name, meta);
+  li.addEventListener('click', (e)=> itemClickHandler(e, index, it));
+  li.addEventListener('keydown', (e)=>{
+    if(e.key==='Enter'){ e.preventDefault(); previewFile(it); anchorIndex=index; }
+    if((e.key==='a' || e.key==='A') && (e.ctrlKey||e.metaKey)){ e.preventDefault(); selectAll(); }
+  });
+  return li;
+}
+
+async function addGridCard(it, index){
+  const card = document.createElement('div'); card.className='card'; card.dataset.key=it.s3Key; card.dataset.index=index; card.tabIndex=0;
+
+  const thumb = document.createElement('div'); thumb.className='thumb';
+  const kind = fileKind(it.filename);
+  if (kind==='image'){
+    const rr=await apiFetch(`${API}/presign-download?key=${encodeURIComponent(it.s3Key)}`);
+    if(rr && rr.ok){ const {url}=await rr.json(); const img=document.createElement('img'); img.src=url; thumb.appendChild(img); }
+    else thumb.textContent='Image';
+  } else if (kind==='pdf'){ thumb.textContent='PDF'; }
+  else if (kind==='text'){ thumb.textContent='Text'; }
+  else { thumb.textContent='File'; }
+
+  const name = document.createElement('div'); name.className='name'; name.title=it.filename; name.textContent=it.filename;
+  const meta = document.createElement('div'); meta.className='meta';
+  const kb = Math.max(1, Math.round((it.size||0)/1024)); meta.textContent = `${kb} KB`;
+
+  card.append(thumb, name, meta);
+
+  card.addEventListener('click', (e)=> itemClickHandler(e, index, it));
+  card.addEventListener('keydown', (e)=>{
+    if(e.key==='Enter'){ e.preventDefault(); previewFile(it); anchorIndex=index; }
+    if((e.key==='a' || e.key==='A') && (e.ctrlKey||e.metaKey)){ e.preventDefault(); selectAll(); }
+  });
+
+  return card;
+}
+
+/* ======= Render (uses filters) ======= */
+async function render(){
+  applyFilters();
+  listEl.innerHTML=''; gridEl.innerHTML='';
+  clearSelection();
+
+  if (!lastItems.length){ setMsg($('#msg'), 'No files match your filters.', true); }
+  else { setMsg($('#msg'), ''); }
+
+  lastItems.forEach((it, idx)=> listEl.appendChild(addListRow(it, idx)));
+  for (let i=0;i<lastItems.length;i++){
+    const it = lastItems[i];
+    const card = await addGridCard(it, i);
+    gridEl.appendChild(card);
+  }
+  viewMode==='grid' ? showGrid() : showList();
+}
+
+/* ======= Load from server ======= */
+async function listFiles(){
+  const r = await apiFetch(`${API}/list-files`);
+  if (!r) return;
+  if (!r.ok){ setMsg($('#msg'), 'Could not list files'); return; }
+  allItems = await r.json();
+  await render();
+}
+
+/* ======= Upload (multiple files) ======= */
+async function upload(){
+  const files = Array.from($('#files').files || []);
+  const upmsg = $('#upmsg');
+  const uplog = $('#uplog');
+  uplog.innerHTML = '';
+
+  if(files.length === 0){ setMsg(upmsg, 'Choose one or more files to upload'); return; }
+
+  setMsg(upmsg, `Uploading ${files.length} file(s)…`, true);
+
+  let okCount = 0, errCount = 0;
+
+  for (const f of files){
+    const li = document.createElement('li');
+    li.textContent = `• ${f.name} — preparing…`;
+    uplog.appendChild(li);
+
+    const pre = await apiFetch(`${API}/presign-upload`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ filename: f.name, contentType: f.type || 'application/octet-stream' })
+    });
+    if (!pre){ li.className='err'; li.textContent = `• ${f.name} — aborted (auth)`; errCount++; continue; }
+    if (!pre.ok){ li.className='err'; li.textContent = `• ${f.name} — not allowed (MFA may be required)`; errCount++; continue; }
+
+    const p = await pre.json();
+
+    li.textContent = `• ${f.name} — uploading…`;
+    const put = await fetch(p.url, { method:'PUT', headers:{'Content-Type': f.type || 'application/octet-stream'}, body: f });
+    if (!put.ok){ li.className='err'; li.textContent = `• ${f.name} — failed`; errCount++; continue; }
+
+    li.className='ok'; li.textContent = `• ${f.name} — uploaded`;
+    okCount++;
+  }
+
+  $('#files').value = '';
+
+  if (errCount === 0){ setMsg(upmsg, `Uploaded ${okCount} file(s).`, true); }
+  else if (okCount === 0){ setMsg(upmsg, `All uploads failed (${errCount}).`, false); }
+  else { setMsg(upmsg, `Uploaded ${okCount}, failed ${errCount}.`, errCount===0); }
+
+  // Auto-clear upload message after 3s and refresh view
+  setTimeout(()=>{ setMsg(upmsg, ''); }, 3000);
+  listFiles();
+}
+
+/* ======= Inline preview + actions ======= */
+const pvPanel = $('#pvPanel'), pvBody = $('#pvBody'), pvTitle = $('#pvTitle'), pvOpen = $('#pvOpen'), pvBackdrop = $('#pvBackdrop');
+const pvDownload = $('#pvDownload'), pvDelete = $('#pvDelete'), pvShare = $('#pvShare'), pvClose = $('#pvClose');
+pvClose.onclick = closePreview; pvBackdrop.onclick = closePreview; document.addEventListener('keydown', e=>{ if(e.key==='Escape') closePreview(); });
+
+function closePreview(){
+  pvPanel.classList.remove('open'); pvPanel.setAttribute('aria-hidden','true');
+  pvBody.innerHTML=''; pvOpen.removeAttribute('href'); pvBackdrop.classList.remove('show');
+  currentPreviewItem = null;
+}
+
+function kindQuick(name){ const e=(name.split('.').pop()||'').toLowerCase(); if(['png','jpg','jpeg','gif','webp','bmp','svg'].includes(e)) return 'image'; if(e==='pdf') return 'pdf'; if(['txt','csv','json','md','log'].includes(e)) return 'text'; return 'other'; }
+
+async function previewFile(it){
+  const rr = await apiFetch(`${API}/presign-download?key=${encodeURIComponent(it.s3Key)}`); if(!rr) return; if(!rr.ok){ alert('Preview not available'); return; }
+  const { url } = await rr.json();
+
+  currentPreviewItem = it;
+  pvTitle.textContent = it.filename; pvOpen.href = url; pvBody.innerHTML = '';
+
+  pvDownload.onclick = ()=>{ location.href = url; };
+  pvDelete.onclick = async ()=>{
+    if(!confirm(`Delete ${it.filename}?`)) return;
+    const delr = await apiFetch(`${API}/delete`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key:it.s3Key})});
+    if(!delr) return; if(!delr.ok){ alert('Delete failed'); return; }
+    closePreview(); listFiles();
+  };
+
+  pvShare.onclick = openShareModal;
+
+  const k = kindQuick(it.filename);
+  if (k==='image') {
+    const img=document.createElement('img'); img.src=url; const wrap=document.createElement('div'); wrap.className='pad'; wrap.appendChild(img); pvBody.appendChild(wrap);
+  } else if (k==='pdf') {
+    const ifr=document.createElement('iframe'); ifr.src=url+'#view=FitH'; pvBody.appendChild(ifr);
+  } else if (k==='text') {
+    try{ const txt=await fetch(url).then(r=>r.text()); const pre=document.createElement('div'); pre.className='preview-text'; pre.textContent = txt.length>20000?txt.slice(0,20000)+'\n…(truncated)…':txt; pvBody.appendChild(pre); }
+    catch{ const err=document.createElement('div'); err.className='preview-text'; err.textContent='Unable to render text content.'; pvBody.appendChild(err); }
+  } else {
+    const msg=document.createElement('div'); msg.className='preview-text'; msg.innerHTML='Preview not supported for this file type. Click <b>Open</b> to view or use <b>Download</b>.'; pvBody.appendChild(msg);
+  }
+  pvBackdrop.classList.add('show'); pvPanel.classList.add('open'); pvPanel.setAttribute('aria-hidden','false');
+}
+
+/* ======= Bulk actions ======= */
+async function bulkDelete(){
+  if(selection.size===0) return;
+  if(!confirm(`Delete ${selection.size} item(s)?`)) return;
+
+  for (const key of selection){
+    const r = await apiFetch(`${API}/delete`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key})});
+    if(!r || !r.ok){ alert('Delete failed for one or more items.'); break; }
+  }
+  clearSelection();
+  listFiles();
+}
+
+async function bulkDownload(){
+  if(selection.size===0) return;
+  for (const key of selection){
+    const rr = await apiFetch(`${API}/presign-download?key=${encodeURIComponent(key)}`);
+    if(!rr || !rr.ok) continue;
+    const { url } = await rr.json();
+    const a = document.createElement('a'); a.href = url; a.download = ''; document.body.appendChild(a); a.click(); a.remove();
+    await new Promise(res=>setTimeout(res, 300));
+  }
+}
+
+/* ======= Buttons / events ======= */
+$('#uploadBtn').addEventListener('click', upload);
+$('#logoutBtn').addEventListener('click', async ()=>{ await fetch(`${API}/logout`, { method:'POST', credentials:'include' }); location.href = '/login.html'; });
+$('#settingsBtn').addEventListener('click', ()=>{ location.href = '/settings.html'; });
+
+$('#selDelete').addEventListener('click', bulkDelete);
+$('#selDownload').addEventListener('click', bulkDownload);
+$('#selAll').addEventListener('click', ()=>{ selection.clear(); lastItems.forEach(it=>selection.add(it.s3Key)); document.querySelectorAll('.file,.card').forEach(el=>el.classList.add('selected')); updateSelBar(); });
+$('#selClear').addEventListener('click', clearSelection);
+
+document.addEventListener('keydown', (e)=>{
+  if((e.key==='a' || e.key==='A') && (e.ctrlKey||e.metaKey)){
+    e.preventDefault();
+    selection.clear();
+    lastItems.forEach(it=>selection.add(it.s3Key));
+    document.querySelectorAll('.file,.card').forEach(el=>el.classList.add('selected'));
+    updateSelBar();
+  }
+});
+
+/* ======= Search & Filter event wiring ======= */
+function updateSearchWrap(){
+  if ((searchInput.value||'').trim()) searchWrap.classList.add('hasvalue');
+  else searchWrap.classList.remove('hasvalue');
+}
+let searchTimer = null;
+searchInput.addEventListener('input', ()=>{
+  updateSearchWrap();
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(()=> render(), 120);
+});
+clearSearch.addEventListener('click', ()=>{ searchInput.value = ''; updateSearchWrap(); render(); });
+typeFilter.addEventListener('change', render);
+sortBy.addEventListener('change', render);
+
+// Initial view & load
+(viewMode==='grid'?showGrid():showList());
+listFiles();
+updateSearchWrap();
+
+/* ==================== Share modal logic ==================== */
+const shareBackdrop = $('#shareModalBackdrop');
+const shareGo = $('#shareGo');
+const shareCancel = $('#shareCancel');
+const shareUnshare = $('#shareUnshare');
+const shareLink = $('#shareLink');
+const shareMsg = $('#shareMsg');
+const expiresSel = $('#expires');
+const expRow = $('#expRow');
+const publicRow = $('#publicRow');
+const emailRow = $('#emailRow');
+const shareEmail = $('#shareEmail');
+const emailMode = $('#emailMode');
+
+function openShareModal(){
+  if(!currentPreviewItem){ return; }
+  shareLink.value = '';
+  setMsg(shareMsg, '');
+  // default mode to presigned
+  $$('input[name="shareMode"]').forEach(r=> r.checked = (r.value==='presigned'));
+  expRow.style.display = '';
+  publicRow.style.display = 'none';
+  emailRow.style.display = 'none';
+  shareUnshare.style.display = 'none';
+  // Check current public status to show Unshare
+  refreshPublicStatus(currentPreviewItem.s3Key);
+  shareBackdrop.classList.add('show');
+  shareBackdrop.setAttribute('aria-hidden','false');
+}
+
+function closeShareModal(){
+  shareBackdrop.classList.remove('show');
+  shareBackdrop.setAttribute('aria-hidden','true');
+}
+shareCancel.addEventListener('click', closeShareModal);
+shareBackdrop.addEventListener('click', (e)=>{ if(e.target===shareBackdrop) closeShareModal(); });
+document.addEventListener('keydown', (e)=>{ if(e.key==='Escape' && shareBackdrop.classList.contains('show')) closeShareModal(); });
+
+$$('input[name="shareMode"]').forEach(r=>{
+  r.addEventListener('change', ()=>{
+    const v = $$('input[name="shareMode"]').find(x=>x.checked).value;
+    expRow.style.display = (v==='presigned') ? '' : 'none';
+    publicRow.style.display = (v==='public') ? '' : 'none';
+    emailRow.style.display = (v==='email') ? '' : 'none';
+  });
+});
+
+$('#copyShare').addEventListener('click', async ()=>{
+  if(!shareLink.value) return;
+  try{ await navigator.clipboard.writeText(shareLink.value); setMsg(shareMsg, 'Copied!', true); setTimeout(()=>setMsg(shareMsg,''), 1500); }
+  catch{ setMsg(shareMsg, 'Could not copy', false); }
+});
+
+async function refreshPublicStatus(key){
+  const r = await apiFetch(`${API}/share/status?key=${encodeURIComponent(key)}`);
+  if(!r || !r.ok){ shareUnshare.style.display='none'; return; }
+  const d = await r.json();
+  shareUnshare.style.display = d.public ? '' : 'none';
+}
+
+shareUnshare.addEventListener('click', async ()=>{
+  if(!currentPreviewItem) return;
+  if(!confirm('Make this file private again?')) return;
+  const r = await apiFetch(`${API}/share/unshare`, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ key: currentPreviewItem.s3Key })
+  });
+  if(!r){ return; }
+  if(!r.ok){ setMsg(shareMsg, 'Unshare failed (server refused).'); return; }
+  setMsg(shareMsg, 'File is now private.', true);
+  shareUnshare.style.display = 'none';
+  shareLink.value = '';
+});
+
+shareGo.addEventListener('click', async ()=>{
+  if(!currentPreviewItem) return;
+  const mode = $$('input[name="shareMode"]').find(x=>x.checked).value;
+
+  setMsg(shareMsg, '');
+  shareLink.value = '';
+
+  try{
+    if(mode === 'presigned'){
+      const expiresSec = parseInt(expiresSel.value, 10) || 3600;
+      const r = await apiFetch(`${API}/share/link`, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ key: currentPreviewItem.s3Key, expiresSec })
+      });
+      const d = r && await r.json().catch(()=>null);
+      if(!r || !r.ok || !d || !d.ok){ setMsg(shareMsg, 'Could not create link.', false); return; }
+      shareLink.value = d.url;
+      setMsg(shareMsg, `Link created (expires in ${expiresSec/60>=60? (expiresSec/3600)+'h' : (expiresSec/60)+'m'})`, true);
+    } else if (mode === 'public'){
+      const r = await apiFetch(`${API}/share/public`, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ key: currentPreviewItem.s3Key })
+      });
+      const d = r && await r.json().catch(()=>null);
+      if(!r || !r.ok || !d || !d.ok){
+        setMsg(shareMsg, 'Public sharing is blocked (S3 public ACL disabled).', false);
+        return;
+      }
+      shareLink.value = d.url;
+      shareUnshare.style.display = '';
+      setMsg(shareMsg, 'Public link is ready.', true);
+    } else {
+      // email
+      const email = (shareEmail.value||'').trim();
+      if(!email){ setMsg(shareMsg, 'Enter recipient email.', false); return; }
+      const emailModeVal = emailMode.value; // presigned | public
+      const payload = { key: currentPreviewItem.s3Key, mode: emailModeVal };
+      if(emailModeVal==='presigned'){ payload.expiresSec = parseInt(expiresSel.value, 10) || 3600; }
+      payload.toEmail = email;
+
+      const r = await apiFetch(`${API}/share/email`, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify(payload)
+      });
+      const d = r && await r.json().catch(()=>null);
+      if(!r || !r.ok || !d || !d.ok){ setMsg(shareMsg, 'Email could not be sent.', false); return; }
+      shareLink.value = d.url || '';
+      setMsg(shareMsg, 'Email sent.', true);
+    }
+  }catch{
+    setMsg(shareMsg, 'Network error.', false);
+  }
+});
+</script>
+</body>
+</html>

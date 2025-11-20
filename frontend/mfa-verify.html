@@ -1,0 +1,236 @@
+<!doctype html> <!-- Document type declaration -->
+<html lang="en">
+<head>
+<meta charset="utf-8"/> <!-- Character encoding -->
+<meta name="viewport" content="width=device-width, initial-scale=1"/> <!-- Responsiveness for mobile -->
+<title>MiniDrive · Verify Code</title>
+
+<!-- ====== Page Styling / UI Layout ====== -->
+<style>
+  /* Theme variables */
+  :root { --blue:#2f6ee7; --blue-d:#245edb; --muted:#667; --border:#e7eaf3; --bg:#f6f7fb; }
+
+  /* Full-page layout */
+  body{
+    margin:0;
+    background:var(--bg);
+    font-family:system-ui,Arial;
+    display:grid;
+    place-items:center;
+    height:100vh; /* Center card vertically */
+  }
+
+  /* Main card container */
+  .card{
+    background:#fff;
+    padding:28px;
+    border-radius:16px;
+    border:1px solid var(--border);
+    box-shadow:0 12px 28px rgba(0,0,0,.05);
+    width:min(440px,92vw);
+  }
+
+  /* Headers + paragraph text */
+  h2{text-align:center;margin:0 0 12px;}
+  p{text-align:center;color:var(--muted);margin:0 0 16px;}
+
+  /* Input digit boxes layout */
+  .inputs{
+    display:flex;
+    justify-content:center;
+    gap:8px;
+    margin-bottom:14px;
+  }
+
+  /* Individual digit boxes */
+  .digit{
+    width:48px;
+    height:56px;
+    font-size:24px;
+    text-align:center;
+    border:1px solid #cfd7e3;
+    border-radius:10px;
+  }
+
+  /* Continue button */
+  .btn{
+    width:100%;
+    padding:12px;
+    background:var(--blue);
+    color:#fff;
+    border:0;
+    border-radius:10px;
+    cursor:pointer;
+  }
+
+  /* Message area (errors / success) */
+  .msg{
+    text-align:center;
+    margin-top:10px;
+    height:18px;
+    font-size:14px;
+  }
+  .msg.err{color:#d33;}
+  .msg.ok{color:#2a7;}
+
+  /* Footer */
+  .foot{
+    text-align:center;
+    margin-top:18px;
+    font-size:12px;
+    color:#9aa3b2;
+  }
+</style>
+</head>
+
+<body>
+<div class="card">
+  
+  <!-- Page title and instructions -->
+  <h2>Enter 6-digit code</h2>
+  <p>Open your authenticator app and enter the code.</p>
+
+  <!-- MFA Input Form -->
+  <form id="form">
+
+    <!-- 6-digit input fields -->
+    <div class="inputs">
+      <input class="digit" maxlength="1" inputmode="numeric"/>
+      <input class="digit" maxlength="1" inputmode="numeric"/>
+      <input class="digit" maxlength="1" inputmode="numeric"/>
+      <input class="digit" maxlength="1" inputmode="numeric"/>
+      <input class="digit" maxlength="1" inputmode="numeric"/>
+      <input class="digit" maxlength="1" inputmode="numeric"/>
+    </div>
+
+    <!-- Submit button -->
+    <button class="btn" id="submitBtn" type="submit" disabled>Continue</button>
+
+    <!-- Status message output -->
+    <div id="msg" class="msg"></div>
+  </form>
+
+  <div class="foot">© 2025 MiniDrive Project</div>
+</div>
+
+<!-- ====== Javascript Logic for MFA Verification ====== -->
+<script>
+(() => {
+
+  /* ===== Basic Helpers ===== */
+  const API='/api';
+  const $=s=>document.querySelector(s);            // Single selector
+  const $$=s=>[...document.querySelectorAll(s)];    // Multi-selector
+  const inputs=$$('.digit');                        // All 6 digit inputs
+  const btn=$('#submitBtn');
+  const msg=$('#msg');
+
+  /* ===== Safely parse ?next= redirect parameter ===== */
+  function normalizeNext(raw){
+    let n=(raw||'/drive.html').trim();
+
+    /* Decode repeatedly in case it's double-encoded */
+    try{
+      let p;
+      do{
+        p=n;
+        n=decodeURIComponent(n);
+      }while(n!==p);
+    }catch{}
+
+    /* Prevent redirect loops back to this page */
+    if(/mfa-verify/i.test(n)) n='/drive.html';
+
+    /* Require redirect to be a local path */
+    if(!n.startsWith('/')) n='/drive.html';
+
+    return n;
+  }
+
+  const next=normalizeNext(new URLSearchParams(location.search).get('next'));
+
+  /* ===== Check if MFA is enabled for this session ===== */
+  (async()=>{
+    try{
+      const r=await fetch(`${API}/mfa/status`,{credentials:'include'});
+      const d=await r.json();
+      
+      /* If user somehow reached this page but MFA isn't enabled, skip */
+      if(!d.enabled) location.replace('/drive.html');
+
+    }catch{
+      /* Network failure → fail silently */
+    }
+  })();
+
+
+  /* ===== Read combined 6-digit input as one string ===== */
+  const codeVal=()=>inputs.map(i=>i.value).join('');
+
+  /* Enable button only when 6 digits are filled */
+  const update=()=>btn.disabled = (codeVal().length!==6);
+
+  /* ===== Handle typing into each digit box ===== */
+  inputs.forEach((inp,i)=>{
+    inp.addEventListener('input',()=>{
+      /* Only allow numeric input */
+      inp.value = inp.value.replace(/\D/g,'').slice(0,1);
+
+      /* After entering one digit, auto-jump to next box */
+      if(inp.value && i<5) inputs[i+1].focus();
+
+      update();  // Update button state
+    });
+  });
+
+  inputs[0].focus();  // Auto focus first box on page load
+
+  /* ===== Submit verification request ===== */
+  async function verify(e){
+    e.preventDefault();     // Prevent form refresh
+    btn.disabled=true;
+    msg.textContent='';
+
+    try{
+      /* Send code to backend */
+      const r=await fetch(`${API}/mfa/verify`,{
+        method:'POST',
+        credentials:'include',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({code:codeVal()})
+      });
+
+      const d=await r.json();
+
+      /* Invalid response handling */
+      if(!d.ok){
+        if(d.error==='not_enabled')
+          return location.replace('/drive.html');
+
+        msg.textContent='Invalid code';
+        msg.className='msg err';
+        btn.disabled=false;
+        return;
+      }
+
+      /* On success → redirect shortly */
+      msg.textContent='Verified...';
+      msg.className='msg ok';
+
+      setTimeout(()=>location.replace(next),200);
+
+    }catch{
+      /* Network-level error */
+      msg.textContent='Network error';
+      msg.className='msg err';
+      btn.disabled=false;
+    }
+  }
+
+  /* Attach form submit handler */
+  $('#form').addEventListener('submit', verify);
+
+})();
+</script>
+</body>
+</html>

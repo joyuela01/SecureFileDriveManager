@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>MiniDrive · Settings</title>
+<style>
+  /* --- CSS Styling --- */
+  /* Defines CSS variables for colors, borders, and backgrounds for easy theme management. */
+  :root { --blue:#2f6ee7; --muted:#667; --border:#e7eaf3; --bg:#f6f7fb; }
+  /* Universal box-sizing for consistent layout. */
+  *{box-sizing:border-box}
+  /* Basic body styling: no margin, Inter font, light background, dark text. */
+  body{margin:0; font-family:Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background:var(--bg); color:#222}
+  /* Header styling: sticky top, white background, bottom border, flex layout for alignment. */
+  header{
+    position:sticky; top:0; background:#fff; border-bottom:1px solid var(--border); padding:12px 16px;
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  /* Brand name styling in header. */
+  .brand{font-weight:700}
+  /* Container for action buttons in header. */
+  .actions{display:flex; gap:10px}
+  /* General button styling: padding, border, background, rounded corners, pointer cursor. */
+  .btn{padding:8px 12px; border:1px solid #cfd7e3; background:#fff; border-radius:8px; cursor:pointer}
+  /* Primary button styling: blue background, white text, no border. */
+  .btn.primary{background:var(--blue); color:#fff; border:0}
+  /* Hover effect for buttons. */
+  .btn:hover{filter:brightness(.97)}
+  /* Main content area styling: centered, max-width, padding. */
+  main{max-width:820px; margin:22px auto; padding:0 16px}
+  /* Panel styling for distinct sections: white background, border, rounded, padding, shadow. */
+  .panel{
+    background:#fff; border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:16px;
+    box-shadow:0 10px 25px rgba(0,0,0,.04);
+  }
+  /* Special styling for danger panels (e.g., Delete Account). */
+  .danger{
+    border-color:#f3d1d1;
+    box-shadow:0 10px 25px rgba(255,0,0,.04);
+  }
+  /* Heading styling within panels. */
+  h2{margin:0 0 10px}
+  /* Muted paragraph text. */
+  p.muted{color:#667; margin:8px 0 14px}
+  /* Row layout for elements: flex, gap, wrap. */
+  .row{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+  /* Input field styling. */
+  input[type="text"], input[type="number"]{padding:9px 10px; border:1px solid #cfd7e3; border-radius:8px; width:260px}
+  /* Message display area: min-height, font size. */
+  .msg{min-height:20px; margin-top:8px; font-size:14px}
+  /* Error message color. */
+  .msg.err{color:#d33}.msg.ok{color:#2a7}
+  /* Danger button styling. */
+  .btn.danger{background:#e23b3b; border:0; color:#fff}
+  /* Danger button hover effect. */
+  .btn.danger:hover{filter:brightness(.95)}
+  /* Grid layout for MFA QR code and input. */
+  .grid{display:grid; gap:10px; grid-template-columns: 160px 1fr}
+  /* QR code box styling: size, border, centering, background. */
+  .qr{width:160px; height:160px; border:1px solid #e6e9f3; border-radius:8px; display:grid; place-items:center; overflow:hidden; background:#fafbff}
+  /* QR code image styling to fit its container. */
+  .qr img{max-width:100%; max-height:100%}
+  /* Muted line text. */
+  .mutedline{color:#667; font-size:13px}
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">MiniDrive</div>
+    <div class="actions">
+            <button class="btn" onclick="location.href='/drive.html'">Back to Drive</button>
+            <button class="btn" id="logoutBtn">Logout</button>
+    </div>
+  </header>
+
+  <main>
+        <div class="panel">
+      <h2>Account</h2>
+            <p class="muted" id="who">Checking session…</p>
+    </div>
+
+        <div class="panel" id="mfaPanel">
+      <h2>Multi-Factor Authentication (optional)</h2>
+      <p class="muted">
+        Add an extra layer of security with a one-time code from an authenticator app. You can enable or disable MFA anytime.
+      </p>
+
+            <div id="mfaStatus" class="mutedline">Loading MFA status…</div>
+
+      <div id="mfaActions" style="margin-top:12px;">
+                <div id="enableBox" style="display:none;">
+          <button id="beginBtn" class="btn primary">Enable MFA</button>
+          <div id="beginArea" style="display:none; margin-top:12px;">
+            <div class="grid">
+                            <div class="qr" id="qrBox">QR</div>
+              <div>
+                <div class="mutedline">Scan the QR code in Google Authenticator (or compatible), then enter a 6-digit code to confirm.</div>
+                <div class="row" style="margin-top:10px;">
+                                    <input id="mfaCode" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" />
+                  <button id="confirmBtn" class="btn">Confirm</button>
+                </div>
+                                <div id="mfaMsg" class="msg"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+                <div id="disableBox" style="display:none;">
+          <div class="mutedline">To disable, enter a current 6-digit code from your app and confirm.</div>
+          <div class="row" style="margin-top:10px;">
+                        <input id="disableCode" type="text" inputmode="numeric" placeholder="123456" />
+            <button id="disableBtn" class="btn">Disable MFA</button>
+          </div>
+                    <div id="disableMsg" class="msg"></div>
+        </div>
+      </div>
+    </div>
+
+        <div class="panel danger">
+      <h2>Delete account</h2>
+      <p class="muted">
+        This will permanently delete your account. This action cannot be undone.
+      </p>
+      <div class="row">
+                <input id="confirmText" type="text" placeholder='Type DELETE to confirm'/>
+                <button id="deleteBtn" class="btn danger">Delete my account</button>
+      </div>
+            <div id="msg" class="msg"></div>
+    </div>
+  </main>
+
+<script>
+/* --- JavaScript Logic --- */
+
+// API endpoint prefix
+const API = '/api';
+// Shorthand for document.querySelector
+const $ = s => document.querySelector(s);
+
+/**
+ * Sets a message in a specified HTML element.
+ * @param {string} id - The ID of the HTML element to update.
+ * @param {string} text - The message text to display.
+ * @param {boolean} ok - True for success (green), false for error (red).
+ */
+function setMsg(id, text, ok=false) {
+  const m = $(id);
+  if(!m) return; // Exit if element not found
+  m.textContent = text || ''; // Set text content, clear if text is empty
+  m.className = 'msg ' + (ok ? 'ok' : 'err'); // Apply success or error class
+}
+
+/**
+ * Custom fetch wrapper for API calls, handling authentication (credentials) and redirects.
+ * @param {string} url - The API endpoint URL.
+ * @param {object} opts - Fetch options (e.g., method, headers, body).
+ * @returns {Promise<Response|null>} The fetch response object or null if redirect occurred.
+ */
+async function apiFetch(url, opts = {}) {
+  // Include cookies for authentication
+  const r = await fetch(url, { credentials: 'include', ...opts });
+
+  // Handle Unauthorized (401) - redirect to login
+  if (r.status === 401) { location.href = '/login.html'; return null; }
+
+  // Handle Forbidden (403) - specifically check for MFA expiration
+  if (r.status === 403) {
+    try {
+      const j = await r.clone().json();
+      if (j.error === 'mfa_expired') {
+        // If MFA is enabled and expired, redirect to MFA verification page
+        location.href = '/mfa-verify.html?next=' + encodeURIComponent('/settings.html');
+        return null;
+      }
+    } catch {} // Ignore JSON parsing errors if response is not JSON
+  }
+  return r; // Return original response for other statuses
+}
+
+/**
+ * Refreshes the 'whoami' status, displaying the logged-in username.
+ */
+async function refreshWho() {
+  const r = await apiFetch(`${API}/whoami`); // Call backend to get user info
+  if (!r) return; // If redirect occurred, stop
+  if (!r.ok) { $('#who').textContent = 'Not signed in'; return; } // Handle API error
+  const d = await r.json(); // Parse JSON response
+  // Update 'who' element with username or a fallback
+  $('#who').textContent = d.authenticated ? `Signed in as: ${d.username || d.userId || 'unknown'}` : 'Not signed in';
+}
+
+/**
+ * Refreshes the MFA status panel, showing if MFA is enabled/disabled.
+ * Controls visibility of enable/disable MFA UI elements.
+ */
+async function refreshMFA() {
+  const r = await apiFetch(`${API}/mfa/status`); // Call backend to get MFA status
+  if (!r) return; // If redirect occurred, stop
+  if (!r.ok) { $('#mfaStatus').textContent = 'Unable to load MFA status'; return; } // Handle API error
+  const d = await r.json(); // Parse JSON response
+
+  // Update MFA status text based on response
+  $('#mfaStatus').textContent = d.enabled
+    ? (d.fresh ? 'MFA is enabled (recently verified).' : 'MFA is enabled (verification may be required for sensitive actions).')
+    : 'MFA is disabled.';
+
+  // Toggle visibility of enable/disable MFA boxes
+  $('#enableBox').style.display = d.enabled ? 'none' : 'block';
+  $('#disableBox').style.display = d.enabled ? 'block' : 'none';
+
+  // Reset UI elements for enable/disable boxes when their visibility changes
+  if (!d.enabled) {
+    $('#beginArea').style.display = 'none'; // Hide QR code area
+    $('#mfaCode').value = ''; // Clear MFA code input
+    setMsg('#mfaMsg','',true); // Clear MFA enable message
+  } else {
+    $('#disableCode').value = ''; // Clear MFA disable code input
+    setMsg('#disableMsg','',true); // Clear MFA disable message
+  }
+}
+
+/**
+ * Initiates the MFA enable process by requesting a QR code from the backend.
+ */
+async function beginEnable() {
+  const r = await apiFetch(`${API}/mfa/begin`, { method:'POST' }); // Request QR code
+  if (!r) return; // If redirect occurred, stop
+  const j = await r.json(); // Parse JSON response
+  if (!r.ok || !j.ok) { setMsg('#mfaMsg', j.error || 'Failed to begin MFA'); return; } // Handle API error
+
+  // Generate and display QR code using qrserver.com API
+  const otpauth = j.otpauth || '';
+  const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=' + encodeURIComponent(otpauth);
+  $('#qrBox').innerHTML = `<img alt="QR" src="${qrUrl}">`;
+  $('#beginArea').style.display = 'block'; // Show QR code and input area
+}
+
+/**
+ * Confirms MFA enablement by sending the user-entered 6-digit code to the backend.
+ */
+async function confirmEnable() {
+  const code = $('#mfaCode').value.trim(); // Get user input
+  if (!code) { setMsg('#mfaMsg','Enter the 6-digit code.'); return; } // Validate input
+  const r = await apiFetch(`${API}/mfa/confirm`, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ code }) // Send code to backend
+  });
+  if (!r) return; // If redirect occurred, stop
+  const j = await r.json(); // Parse JSON response
+  if (!r.ok || !j.ok) { setMsg('#mfaMsg', j.error || 'Failed to confirm MFA'); return; } // Handle API error
+  setMsg('#mfaMsg', 'MFA enabled!', true); // Display success message
+  await refreshMFA(); // Refresh MFA status to update UI
+}
+
+/**
+ * Disables MFA by sending the user-entered 6-digit code to the backend for verification.
+ */
+async function disableMFA() {
+  const code = $('#disableCode').value.trim(); // Get user input
+  if (!code) { setMsg('#disableMsg','Enter a current 6-digit code.'); return; } // Validate input
+  const r = await apiFetch(`${API}/mfa/disable`, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ code }) // Send code to backend
+  });
+  if (!r) return; // If redirect occurred, stop
+  const j = await r.json(); // Parse JSON response
+  if (!r.ok || !j.ok) { setMsg('#disableMsg', j.error || 'Failed to disable MFA'); return; } // Handle API error
+  setMsg('#disableMsg', 'MFA disabled.', true); // Display success message
+  await refreshMFA(); // Refresh MFA status to update UI
+}
+
+/**
+ * Handles the account deletion process.
+ * Requires user to type 'DELETE' for confirmation.
+ */
+async function doDelete() {
+  const txt = $('#confirmText').value.trim(); // Get confirmation text
+  if (txt !== 'DELETE') { setMsg('#msg', "Please type DELETE to confirm."); return; } // Validate confirmation
+  setMsg('#msg',''); // Clear previous message
+
+  const r = await apiFetch(`${API}/delete-account`, { method: 'POST' }); // Send delete request
+  if (!r) return; // If redirect occurred, stop
+  let d = {};
+  try { d = await r.json(); } catch {} // Try to parse JSON, handle if not JSON
+  if (!r.ok || d.ok === false) {
+    setMsg('#msg', d.error || 'Delete failed. Try again.'); // Display error message
+    return;
+  }
+  setMsg('#msg', 'Account deleted. Redirecting…', true); // Display success message
+  setTimeout(() => { location.href = '/index.html'; }, 900); // Redirect after a short delay
+}
+
+// --- Event Listeners ---
+// Attaches event listeners to buttons to trigger corresponding functions.
+$('#beginBtn')?.addEventListener('click', beginEnable);
+$('#confirmBtn')?.addEventListener('click', confirmEnable);
+$('#disableBtn')?.addEventListener('click', disableMFA);
+
+$('#deleteBtn').addEventListener('click', doDelete); // Delete account button
+
+// Logout button: sends logout request and redirects to login page.
+$('#logoutBtn').addEventListener('click', async ()=>{
+  await fetch(`${API}/logout`, { method:'POST', credentials:'include' });
+  location.href = '/login.html';
+});
+
+// --- Initial Page Load Actions ---
+// Refresh user session info and MFA status when the page loads.
+refreshWho();
+refreshMFA();
+</script>
+</body>
+</html>

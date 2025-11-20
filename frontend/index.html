@@ -1,0 +1,82 @@
+<!doctype html>    <!-- Website Landing page -->
+
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MiniDrive · Home</title>
+  <style>
+    :root {
+      --blue: #2f6ee7;
+      --bg: #f6f7fb;
+      --card: #fff;
+      --text: #222;
+      --muted: #666;
+      --border: #e7eaf3;
+    }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: var(--bg);
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 10px 25px rgba(0,0,0,.05);
+      padding: 36px 30px;
+      width: min(420px, 92vw);
+      text-align: center;
+    }
+    h1 {
+      margin-top: 0;
+      color: var(--text);
+      font-size: 22px;
+    }
+    p {
+      color: var(--muted);
+      font-size: 15px;
+      margin: 10px 0 24px;
+    }
+    .btn-row {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+    }
+    a.button {
+      display: inline-block;
+      background: var(--blue);
+      color: #fff;
+      text-decoration: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 15px;
+      transition: background 0.2s ease;
+    }
+    a.button:hover {
+      background: #245edb;
+    }
+    .footer {
+      margin-top: 18px;
+      font-size: 12px;
+      color: #999;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Welcome to MiniDrive</h1>   <!-- redirect buttons here -->
+
+    <p>Secure personal cloud storage</p>
+    <p>Sign in or create an account to upload, view, and manage your files.</p>
+    <div class="btn-row">
+      <a href="/login.html" class="button">Sign In</a>
+      <a href="/register.html" class="button">Create Account</a>
+    </div>
+    <div class="footer">© 2025 MiniDrive Project</div>
+  </div>
+</body>
+</html>
