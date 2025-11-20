@@ -26,3 +26,6 @@ fi
 
 unset rc
 export PATH=$HOME/.local/bin:$PATH
+export AWS_REGION="us-east-2"
+export FRONT_ORIGIN="https://minidriveproject.com"
+export SENDER_EMAIL="no-reply@minidriveproject.com"
