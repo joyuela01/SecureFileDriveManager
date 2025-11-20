@@ -1,72 +1,162 @@
-<!doctype html>
+<!doctype html> <!-- HTML5 document declaration -->
 <html lang="en">
 <head>
-<meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta charset="utf-8"/> <!-- Character encoding for correct text display -->
+<meta name="viewport" content="width=device-width, initial-scale=1"/> <!-- Mobile scaling -->
 <title>Create account · MiniDrive</title>
+
+<!-- ===== Page Styling / Layout ===== -->
 <style>
+  /* Color theme variables */
   :root{--blue:#2f6ee7;--muted:#667;--border:#e7eaf3;--bg:#f6f7fb}
-  *{box-sizing:border-box}
-  body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:#222}
-  .shell{max-width:520px;margin:40px auto;background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:0 10px 25px rgba(0,0,0,.04);padding:24px}
+
+  *{box-sizing:border-box} /* Ensure padding doesn't affect width */
+
+  body{
+    margin:0;
+    font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+    background:var(--bg);
+    color:#222;
+  }
+
+  /* Central container for the registration box */
+  .shell{
+    max-width:520px;
+    margin:40px auto;
+    background:#fff;
+    border:1px solid var(--border);
+    border-radius:14px;
+    box-shadow:0 10px 25px rgba(0,0,0,.04);
+    padding:24px;
+  }
+
+  /* Headers + muted paragraph text */
   h1{margin:0 0 6px}
   p.muted{color:var(--muted);margin:0 0 16px}
+
+  /* Labels and input fields */
   label{display:block;margin:10px 0 4px}
-  input{width:100%;padding:10px;border:1px solid #cfd7e3;border-radius:10px}
-  .btn{margin-top:12px;width:100%;padding:10px 14px;border-radius:10px;background:var(--blue);color:#fff;border:0;cursor:pointer}
-  .msg{margin-top:10px;font-size:14px;min-height:18px}
-  .msg.err{color:#c33}.msg.ok{color:#2a7}
-  .links{margin-top:10px;display:flex;gap:12px}
+  input{
+    width:100%;
+    padding:10px;
+    border:1px solid #cfd7e3;
+    border-radius:10px;
+  }
+
+  /* Create account button */
+  .btn{
+    margin-top:12px;
+    width:100%;
+    padding:10px 14px;
+    border-radius:10px;
+    background:var(--blue);
+    color:#fff;
+    border:0;
+    cursor:pointer;
+  }
+
+  /* Message output (errors/success) */
+  .msg{
+    margin-top:10px;
+    font-size:14px;
+    min-height:18px;
+  }
+  .msg.err{color:#c33}
+  .msg.ok{color:#2a7}
+
+  /* Small navigation links */
+  .links{
+    margin-top:10px;
+    display:flex;
+    gap:12px;
+  }
+
   a{color:#2f6ee7;text-decoration:none}
 </style>
 </head>
+
 <body>
   <div class="shell">
+    <!-- Registration header -->
     <h1>Create your account</h1>
     <p class="muted">We’ll send a verification link to your email.</p>
 
+    <!-- Email input -->
     <label>Email</label>
     <input id="email" type="email" autocomplete="email" required placeholder="you@email.com"/>
 
+    <!-- Username input -->
     <label>Username</label>
     <input id="username" type="text" autocomplete="username" required placeholder="username"/>
 
+    <!-- Password input -->
     <label>Password</label>
     <input id="password" type="password" autocomplete="new-password" required placeholder="••••••••"/>
 
+    <!-- Create account button -->
     <button class="btn" id="createBtn">Create account</button>
+
+    <!-- Status message area -->
     <div id="msg" class="msg"></div>
-    <div class="links"><a href="/login.html">Back to login</a> • <a href="/index.html">Home</a></div>
+
+    <!-- Navigation links -->
+    <div class="links">
+      <a href="/login.html">Back to login</a> • 
+      <a href="/index.html">Home</a>
+    </div>
   </div>
 
+<!-- ===== JavaScript: Registration Logic ===== -->
 <script>
-const API='/api';
-const $=s=>document.querySelector(s);
-function showMsg(t,ok=false){const m=$('#msg');m.textContent=t||'';m.className='msg '+(ok?'ok':'err');}
+const API='/api';  // Base API path
+const $=s=>document.querySelector(s); // Shortcut selector
 
+/* Display a success or error message */
+function showMsg(t,ok=false){
+  const m=$('#msg');
+  m.textContent=t||'';
+  m.className='msg '+(ok?'ok':'err');
+}
+
+/* Main registration function */
 async function register(){
+  /* Read and clean input values */
   const email=$('#email').value.trim().toLowerCase();
   const username=$('#username').value.trim();
   const password=$('#password').value;
-  if(!email||!username||!password){showMsg('Please fill out all fields.');return;}
-  showMsg('');
 
+  /* Validation check */
+  if(!email || !username || !password){
+    showMsg('Please fill out all fields.');
+    return;
+  }
+
+  showMsg(''); // Clear previous messages
+
+  /* Send registration request to backend */
   const r=await fetch(`${API}/register`,{
-    method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    credentials:'include',
     body:JSON.stringify({email,username,password})
   });
 
+  /* Handle error responses */
   if(!r.ok){
-    let e={}; try{e=await r.json();}catch{}
+    let e={};
+    try{ e=await r.json(); }catch{}
     if(e.error==='email_taken') return showMsg('That email is already registered.');
     if(e.error==='username_taken') return showMsg('That username is already taken.');
     return showMsg('Failed to register');
   }
 
-  showMsg('Account created. Check your email for a verification link.',true);
+  /* Registration success */
+  showMsg('Account created. Check your email for a verification link.', true);
 }
 
-$('#createBtn').addEventListener('click',register);
+/* Register button = triggers registration */
+$('#createBtn').addEventListener('click', register);
 </script>
+
 </body>
 </html>
